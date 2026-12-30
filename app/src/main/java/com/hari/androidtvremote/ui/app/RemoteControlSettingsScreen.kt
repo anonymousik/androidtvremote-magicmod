@@ -1,3 +1,4 @@
+// Modified in the anonymousik/androidtvremote-magicmod fork: documents and configures MAGIC sensitivity.
 package com.hari.androidtvremote.ui.app
 
 import androidx.compose.animation.core.animateDpAsState
@@ -51,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -75,13 +77,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hari.androidtvremote.magic.MagicControlMode
+import com.hari.androidtvremote.R
 
 @Preview(showBackground = true)
 @Composable
@@ -94,6 +100,13 @@ fun RemoteControlSettingsScreenPreview() {
         remoteApps = resolveRemoteShortcutApps(defaultRemoteShortcutOrder()),
         onBack = {},
         onDefaultPadModeChange = {},
+        magicSensitivity = 1f,
+        onMagicSensitivityChange = {},
+        magicDeadZone = 5f,
+        onMagicDeadZoneChange = {},
+        magicControlMode = MagicControlMode.D_PAD,
+        supportsVirtualCursor = false,
+        onMagicControlModeChange = {},
         onHapticsChange = {},
         onKeepScreenAwakeChange = {},
         onRemoteShelfModeChange = {},
@@ -113,6 +126,13 @@ fun RemoteControlSettingsScreen(
     remoteApps: List<RemoteShortcutApp>,
     onBack: () -> Unit,
     onDefaultPadModeChange: (RemotePadMode) -> Unit,
+    magicSensitivity: Float,
+    onMagicSensitivityChange: (Float) -> Unit,
+    magicDeadZone: Float,
+    onMagicDeadZoneChange: (Float) -> Unit,
+    magicControlMode: MagicControlMode,
+    supportsVirtualCursor: Boolean,
+    onMagicControlModeChange: (MagicControlMode) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
     onRemoteShelfModeChange: (RemoteShelfMode) -> Unit,
@@ -130,7 +150,7 @@ fun RemoteControlSettingsScreen(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 SettingsTopBar(
-                    title = "Remote Controls",
+                    title = stringResource(R.string.remote_controls),
                     onBack = onBack,
                     scrollBehavior = scrollBehavior
                 )
@@ -143,7 +163,7 @@ fun RemoteControlSettingsScreen(
                     .padding(innerPadding),
             ) {
                 item {
-                    SettingSubtitle(text = "Remote Layout")
+                    SettingSubtitle(text = stringResource(R.string.remote_layout))
                 }
                 item {
                     DefaultPadModeSelector(
@@ -156,12 +176,97 @@ fun RemoteControlSettingsScreen(
                 }
 
                 item {
-                    SettingSubtitle(text = "Remote Controls")
+                    SettingSubtitle(text = stringResource(R.string.remote_controls))
                 }
                 item {
                     SettingItemRow(
-                        title = "Haptic feedback",
-                        desc = "Vibrate on button presses",
+                        title = stringResource(R.string.magic_output),
+                        desc = stringResource(R.string.magic_output_desc)
+                    )
+                }
+                item {
+                    SettingItemRow(
+                        title = stringResource(R.string.magic_dpad),
+                        desc = stringResource(R.string.magic_dpad_desc),
+                        icon = Icons.Filled.GridView,
+                        onClick = { onMagicControlModeChange(MagicControlMode.D_PAD) },
+                        action = {
+                            RadioButton(
+                                selected = magicControlMode == MagicControlMode.D_PAD,
+                                onClick = { onMagicControlModeChange(MagicControlMode.D_PAD) }
+                            )
+                        }
+                    )
+                }
+                item {
+                    SettingItemRow(
+                        enabled = supportsVirtualCursor,
+                        title = stringResource(R.string.magic_cursor),
+                        desc = if (supportsVirtualCursor) {
+                            stringResource(R.string.magic_cursor_available)
+                        } else {
+                            stringResource(R.string.magic_cursor_unavailable)
+                        },
+                        icon = Icons.Filled.TouchApp,
+                        onClick = {
+                            if (supportsVirtualCursor) {
+                                onMagicControlModeChange(MagicControlMode.VIRTUAL_CURSOR)
+                            }
+                        },
+                        action = {
+                            RadioButton(
+                                selected = magicControlMode == MagicControlMode.VIRTUAL_CURSOR,
+                                onClick = {
+                                    if (supportsVirtualCursor) {
+                                        onMagicControlModeChange(MagicControlMode.VIRTUAL_CURSOR)
+                                    }
+                                },
+                                enabled = supportsVirtualCursor
+                            )
+                        }
+                    )
+                }
+                item {
+                    SettingItemRow(
+                        title = stringResource(R.string.motion_mapping),
+                        desc = stringResource(R.string.motion_mapping_desc),
+                        icon = Icons.Filled.GridView
+                    )
+                }
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        Text(
+                            text = stringResource(R.string.sensitivity_format, (magicSensitivity * 100).roundToInt()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Slider(
+                            value = magicSensitivity,
+                            onValueChange = onMagicSensitivityChange,
+                            valueRange = 0.5f..2f,
+                            steps = 5
+                        )
+                    }
+                }
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        Text(
+                            text = stringResource(R.string.dead_zone_format, magicDeadZone.roundToInt()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Slider(
+                            value = magicDeadZone,
+                            onValueChange = onMagicDeadZoneChange,
+                            valueRange = 2f..10f,
+                            steps = 7
+                        )
+                    }
+                }
+                item {
+                    SettingItemRow(
+                        title = stringResource(R.string.haptic_feedback),
+                        desc = stringResource(R.string.haptic_feedback_desc),
                         icon = Icons.Filled.TouchApp,
                         onClick = { onHapticsChange(!hapticsEnabled) },
                         action = {
@@ -174,8 +279,8 @@ fun RemoteControlSettingsScreen(
                 }
                 item {
                     SettingItemRow(
-                        title = "Keep screen awake",
-                        desc = "Prevent sleep while using the remote",
+                        title = stringResource(R.string.keep_screen_awake),
+                        desc = stringResource(R.string.keep_screen_awake_desc),
                         icon = Icons.Filled.Tv,
                         onClick = { onKeepScreenAwakeChange(!keepScreenAwake) },
                         action = {
@@ -188,8 +293,8 @@ fun RemoteControlSettingsScreen(
                 }
                 item {
                     SettingItemRow(
-                        title = "Top strip",
-                        desc = remoteShelfMode.description,
+                        title = stringResource(R.string.top_strip),
+                        desc = stringResource(remoteShelfMode.descriptionRes),
                         icon = Icons.Filled.Apps,
                     )
                 }
@@ -197,20 +302,20 @@ fun RemoteControlSettingsScreen(
                     ThemeChipRow(
                         options = RemoteShelfMode.entries,
                         selected = remoteShelfMode,
-                        labelOf = { it.label },
+                        labelOf = { stringResource(it.labelRes) },
                         onSelect = onRemoteShelfModeChange
                     )
                 }
                 item {
-                    SettingSubtitle(text = "Manage Applications")
+                    SettingSubtitle(text = stringResource(R.string.manage_applications))
                 }
                 item {
                     SettingItemRow(
-                        title = "Quick-launch order",
+                        title = stringResource(R.string.quick_launch_order),
                         desc = if (remoteShelfMode == RemoteShelfMode.Applications) {
-                            "Drag and arrange the app positions shown on the remote"
+                            stringResource(R.string.quick_launch_order_desc)
                         } else {
-                            "Set the app order now for when you use the Applications strip"
+                            stringResource(R.string.quick_launch_order_desc_future)
                         },
                         icon = Icons.Filled.Apps,
                         onClick = onOpenQuickLaunchOrder
@@ -218,16 +323,16 @@ fun RemoteControlSettingsScreen(
                 }
                 item {
                     SettingItemRow(
-                        title = "Custom shortcuts",
-                        desc = "Add, edit, or delete your own app shortcuts",
+                        title = stringResource(R.string.custom_shortcuts),
+                        desc = stringResource(R.string.custom_shortcuts_desc),
                         icon = Icons.Filled.AddCircle,
                         onClick = onOpenManageShortcuts
                     )
                 }
                 item {
                     SettingItemRow(
-                        title = "Customize layout",
-                        desc = "Rearrange controls and change rockers",
+                        title = stringResource(R.string.customize_layout),
+                        desc = stringResource(R.string.customize_layout_desc),
                         icon = Icons.Filled.Dashboard,
                         onClick = onOpenCustomizeLayout
                     )
@@ -287,7 +392,7 @@ private fun DefaultPadModeSelector(
                         contentDescription = null
                     )
                     Text(
-                        text = mode.label,
+                        text = stringResource(mode.labelRes),
                         modifier = Modifier.padding(start = 10.dp)
                     )
                 }
@@ -301,7 +406,7 @@ private fun DefaultPadModeSelector(
 private fun <T> ThemeChipRow(
     options: List<T>,
     selected: T,
-    labelOf: (T) -> String,
+    labelOf: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
     Row(

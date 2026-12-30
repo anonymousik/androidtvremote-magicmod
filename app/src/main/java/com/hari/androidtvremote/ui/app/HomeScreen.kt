@@ -1,3 +1,4 @@
+// Modified in the anonymousik/androidtvremote-magicmod fork: wires MAGIC controls into the remote screen.
 package com.hari.androidtvremote.ui.app
 
 import android.content.ActivityNotFoundException
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import com.hari.androidtvremote.BuildConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -65,6 +67,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hari.androidtvremote.androidLib.remote.Remotemessage
+import com.hari.androidtvremote.magic.MagicControlMode
+import com.hari.androidtvremote.R
 import kotlinx.coroutines.launch
 
 // Outline icons for unselected state — ReadYou uses outlined/filled toggle
@@ -86,17 +90,26 @@ fun HomeScreen(
     currentTab: HomeTab,
     activePadMode: RemotePadMode,
     defaultPadMode: RemotePadMode,
+    magicModeEnabled: Boolean,
+    magicControlMode: MagicControlMode,
+    magicSensitivity: Float,
+    magicDeadZone: Float,
     sessionState: TvRemoteUiState,
     hapticsEnabled: Boolean,
     remoteShelfMode: RemoteShelfMode,
     remoteApps: List<RemoteShortcutApp>,
     onTabSelected: (HomeTab) -> Unit,
     onCyclePadMode: () -> Unit,
+    onMagicModeChange: (Boolean) -> Unit,
     onOpenDiscovery: () -> Unit,
     onOpenSettings: () -> Unit,
     onPower: () -> Unit,
     onQuickApp: (String) -> Unit,
     onRemoteKey: (Remotemessage.RemoteKeyCode) -> Unit,
+    onVirtualCursorMove: (Float, Float) -> Unit,
+    onVirtualCursorConnect: () -> Unit,
+    onVirtualCursorDisconnect: () -> Unit,
+    onVirtualCursorClick: () -> Unit,
     onVolumeChanged: (Float) -> Unit,
     onVolumeUp: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -153,9 +166,9 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val titleText = when {
-                                sessionState.isConnecting -> "Connecting..."
+                                sessionState.isConnecting -> stringResource(R.string.connecting)
                                 sessionState.connectedDevice != null -> sessionState.connectedDevice.name
-                                else -> "Android TV Remote"
+                                else -> stringResource(R.string.app_name)
                             }
                             val dotColor = when {
                                 sessionState.connectedDevice != null -> Color(0xFF4CAF50)
@@ -181,7 +194,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.PowerSettingsNew,
-                                contentDescription = "Power",
+                                contentDescription = stringResource(R.string.power),
                                 tint = if (sessionState.connectedDevice != null)
                                     MaterialTheme.colorScheme.onSurface
                                 else
@@ -196,14 +209,14 @@ fun HomeScreen(
                                     Icons.Filled.Cast
                                 },
                                 contentDescription = if (sessionState.connectedDevice != null) {
-                                    "Connected device"
+                                    stringResource(R.string.connected_device)
                                 } else {
-                                    "Discover"
+                                    stringResource(R.string.discover)
                                 }
                             )
                         }
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
                         }
                     }
                 )
@@ -238,14 +251,14 @@ fun HomeScreen(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.filledIcon else tab.outlinedIcon,
-                                        contentDescription = tab.label,
+                                        contentDescription = stringResource(tab.labelRes),
                                         tint = iconColor.value,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = tab.label,
+                                        text = stringResource(tab.labelRes),
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 },
@@ -268,12 +281,22 @@ fun HomeScreen(
                          modifier = Modifier.padding(innerPadding),
                          activePadMode = activePadMode,
                          defaultPadMode = defaultPadMode,
+                         magicModeEnabled = magicModeEnabled,
+                         magicControlMode = magicControlMode,
+                         magicSensitivity = magicSensitivity,
+                         magicDeadZone = magicDeadZone,
+                         supportsVirtualCursor = sessionState.supportsVirtualCursor,
                          sessionState = sessionState,
                          remoteShelfMode = remoteShelfMode,
                          quickApps = remoteApps,
                          hapticsEnabled = hapticsEnabled,
                          onRequireConnection = onOpenDiscovery,
                          onCyclePadMode = onCyclePadMode,
+                         onMagicModeChange = onMagicModeChange,
+                         onVirtualCursorMove = onVirtualCursorMove,
+                         onVirtualCursorConnect = onVirtualCursorConnect,
+                         onVirtualCursorDisconnect = onVirtualCursorDisconnect,
+                         onVirtualCursorClick = onVirtualCursorClick,
                          onQuickApp = onQuickApp,
                          onRemoteKey = onRemoteKey,
                          onVolumeUp = onVolumeUp,
@@ -321,7 +344,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Enjoying the Remote?",
+                        text = stringResource(R.string.rating_title),
                         style = MaterialTheme.typography.titleLarge,
                         textAlign = TextAlign.Center
                     )
@@ -329,7 +352,7 @@ fun HomeScreen(
             },
             text = {
                 Text(
-                    text = "If you love using this remote, please take a moment to rate us on the Play Store. Your support means the world to the developers!",
+                    text = stringResource(R.string.rating_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
@@ -348,7 +371,7 @@ fun HomeScreen(
                         }
                     }
                 ) {
-                    Text("Rate 5 Stars", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.rate_5_stars), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -369,11 +392,11 @@ fun HomeScreen(
                             }
                         }
                     ) {
-                        Text("Give Feedback")
+                        Text(stringResource(R.string.give_feedback))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = onDismissRatingPrompt) {
-                        Text("Maybe Later")
+                        Text(stringResource(R.string.maybe_later))
                     }
                 }
             },
